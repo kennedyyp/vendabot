@@ -63,8 +63,6 @@ async def main():
         settings = load_settings()
     except ValueError as exc:
         raise SystemExit(str(exc)) from None
-    if not settings.demo_mode and os.getenv("PIX_ELIGIBLE_ONLY", "false").lower() == "true" and settings.webapp_enabled:
-        raise SystemExit("Nesta versão Pix, configure WEBAPP_ENABLED=false: a Mini App ainda usa Stars.")
     for handler in logging.getLogger().handlers:
         handler.addFilter(RedactToken(settings.bot_token))
     database = Database(settings.database_path)

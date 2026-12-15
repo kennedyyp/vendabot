@@ -1,3 +1,4 @@
+from urllib.parse import quote
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 
@@ -13,9 +14,14 @@ def back_button(target="main"):
 
 
 def main_menu(is_admin=False, webapp_url=""):
-    app = InlineKeyboardButton(text="🚀 App da Loja",style="primary",
-        **({"web_app":WebAppInfo(url=webapp_url)} if webapp_url else {"callback_data":"app"}))
-    rows = [[app], [InlineKeyboardButton(text="🛒 Ver catálogo",callback_data="catalog",style="success")],
+    rows = []
+    if webapp_url:
+        rows.append([InlineKeyboardButton(text="🚀 App da Loja",style="primary",
+            web_app=WebAppInfo(url=webapp_url))])
+    ebook_text = "Tenho interesse na compra de NF ."
+    ebook_url = "https://t.me/atentado77?text=" + quote(ebook_text, safe="")
+    rows += [[InlineKeyboardButton(text="🛒 Ver catálogo",callback_data="catalog",style="success")],
+            [InlineKeyboardButton(text="📚 NF",url=ebook_url)],
             [InlineKeyboardButton(text="💰 Meu saldo",callback_data="payments_info"),
              InlineKeyboardButton(text="👤 Meu Perfil",callback_data="profile")],
             [InlineKeyboardButton(text="📦 Meus Pedidos",callback_data="orders:0")],
