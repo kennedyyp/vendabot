@@ -15,7 +15,7 @@ def back_button(target="main"):
 def main_menu(is_admin=False, webapp_url=""):
     app = InlineKeyboardButton(text="🚀 App da Loja",style="primary",
         **({"web_app":WebAppInfo(url=webapp_url)} if webapp_url else {"callback_data":"app"}))
-    rows = [[app], [InlineKeyboardButton(text="📋 Ver Catálogo",callback_data="catalog",style="success")],
+    rows = [[app], [InlineKeyboardButton(text="🛒 Ver catálogo",callback_data="catalog",style="success")],
             [InlineKeyboardButton(text="💰 Pagamentos",callback_data="payments_info"),
              InlineKeyboardButton(text="👤 Meu Perfil",callback_data="profile")],
             [InlineKeyboardButton(text="📦 Meus Pedidos",callback_data="orders:0")],
@@ -23,24 +23,24 @@ def main_menu(is_admin=False, webapp_url=""):
              InlineKeyboardButton(text="💬 Suporte",callback_data="support")],
             [InlineKeyboardButton(text="📚 Como comprar",callback_data="how"),
              InlineKeyboardButton(text="📜 Regras",callback_data="rules")],
-            [InlineKeyboardButton(text="⬅️ Voltar ao início",callback_data="main",style="danger")]]
+            [InlineKeyboardButton(text="🔄 Atualizar menu",callback_data="main")]]
     if is_admin:
-        rows.append([InlineKeyboardButton(text="Administração",callback_data="adm:home")])
+        rows.append([InlineKeyboardButton(text="⚙️ Administração",callback_data="adm:home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def admin_menu():
     return keyboard(
-        [("Cadastrar produto", "adm:new")],
-        [("Editar produto", "adm:products:0")],
-        [("Desativar produto", "adm:products:0")],
-        [("Adicionar estoque", "adm:products:0")],
-        [("Gerenciar usuários", "adm:users:0")],
-        [("Aprovar revendedores", "adm:resellers:0")],
-        [("Consultar pedidos", "adm:orders:0")],
-        [("Consultar faturamento", "adm:revenue")],
-        [("Pagamentos e reembolsos", "adm:payments:0")],
-        [("Menu principal", "main")],
+        [("➕ Cadastrar produto", "adm:new")],
+        [("✏️ Editar produto", "adm:products:0")],
+        [("🚫 Desativar produto", "adm:products:0")],
+        [("📦 Adicionar estoque", "adm:products:0")],
+        [("👤 Gerenciar usuários", "adm:users:0")],
+        [("🤝 Aprovar revendedores", "adm:resellers:0")],
+        [("📋 Consultar pedidos", "adm:orders:0")],
+        [("📊 Consultar faturamento", "adm:revenue")],
+        [("💳 Pagamentos e reembolsos", "adm:payments:0")],
+        [("⬅️ Menu principal", "main")],
     )
 
 

@@ -31,13 +31,14 @@ PAYMENT_TEXT = (
 def home_text(user, settings, balance_cents=0):
     from services.wallet import format_brl
     name = escape((user.first_name or "cliente")[:100])
-    demo = "\n🧪 <b>DEMO — pagamentos simulados, sem cobrança real.</b>\n" if settings.demo_mode else ""
+    balance = escape(format_brl(balance_cents))
+    demo = "\n\n🧪 <b>DEMONSTRAÇÃO</b> · sem cobranças reais" if settings.demo_mode else ""
+    label = "SALDO SIMULADO" if settings.demo_mode else "SALDO DISPONÍVEL"
     return (
-        f"👋 Olá, <b>{name}!</b>\n"
-        f"💰 Saldo {'DEMO' if settings.demo_mode else 'disponível'}: <b>{format_brl(balance_cents)}</b>\n\n"
-        "<blockquote>🛒 <b>COMO FUNCIONA</b>　❞\n"
-        "1. Acesse o catálogo\n2. Escolha a forma de pagamento disponível\n3. Receba seu produto</blockquote>\n\n"
-        "💡 <code>/paysupport</code> → ajuda com pagamentos\n\n"
-        "📚 VendaBot · entrega digital automática\n⚠️ Regras obrigatórias\n"
-        f"{demo}\n👇 Escolha abaixo:"
+        "🛒 <b>VENDABOT | STORE</b>\n\n"
+        + f"Olá, <b>{name}</b>! Seja bem-vindo.\n\n"
+        + f"<blockquote>💳 <b>{label}</b>\n<b>{balance}</b></blockquote>\n\n"
+        + "Consulte o catálogo, acompanhe seus pedidos ou gerencie seu saldo.\n\n"
+        + "💬 Ajuda com pagamentos: /paysupport"
+        + demo + "\n\n<b>Escolha uma opção abaixo.</b>"
     )
