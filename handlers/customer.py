@@ -1,4 +1,5 @@
 import secrets
+from services.category_tree import CategoryTree
 from services.physical_wallet import PhysicalWallet, enabled
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
@@ -18,28 +19,49 @@ def create_router(database, settings):
     router = Router(name="customer")
     demo_store = DemoPurchase(database)
     physical = PhysicalWallet(database)
+    tree = CategoryTree(database)
 
     @router.callback_query(F.data == "catalog")
     @router.callback_query(F.data.startswith("catalog:"))
     async def categories(callback: CallbackQuery):
         page = number(callback.data.split(":")[1]) if ":" in callback.data else 0
-        categories = await asyncio.to_thread(physical.categories) if enabled(settings) else await database.run("list_categories", settings.mode)
+        categories = await asyncio.to_thread(tree.children,None,mode=settings.mode,physical=enabled(settings))
         items = categories[page*PAGE_SIZE:(page+1)*PAGE_SIZE]
-        rows = [[(c["name"], f"cat:{c['id']}:0")] for c in items]
+        rows = [[(f"📁 {c['name']}", f"cat:{c['id']}:0")] for c in items]
         rows += page_rows("catalog",page,len(categories)>(page+1)*PAGE_SIZE)
         rows.append([("Menu principal", "main")])
-        await edit(callback,settings.banner + ("Escolha uma categoria:" if items else "Ainda não há produtos neste modo."),keyboard(*rows))
+        previews = "\n".join(f"• {c['name']}: {c['description'][:100]}" for c in items if c["description"])
+        await edit(callback,settings.banner + "🛒 CATÁLOGO\n\n" + ("Escolha uma categoria:" if items else "Ainda não há produtos neste modo.") + ("\n\n"+previews if previews else ""),keyboard(*rows))
         await callback.answer()
 
     @router.callback_query(F.data.startswith("cat:"))
     async def products(callback: CallbackQuery):
         _, raw_id, raw_page = callback.data.split(":")
         category_id,page = number(raw_id),number(raw_page)
-        products = await asyncio.to_thread(physical.products, category_id,page*PAGE_SIZE,PAGE_SIZE+1) if enabled(settings) else await database.run("list_products", category_id, True, settings.mode,page*PAGE_SIZE,PAGE_SIZE+1)
-        rows = [[(f"{p['name']} · estoque {p['stock_count']}",f"prod:{p['id']}")] for p in products[:PAGE_SIZE]]
-        rows += page_rows(f"cat:{category_id}",page,len(products)>PAGE_SIZE)
-        rows.append([("Categorias", "catalog")])
-        await edit(callback,settings.banner + ("Escolha um produto:" if products else "Nenhum produto nesta categoria."),keyboard(*rows))
+        current = await asyncio.to_thread(tree.get,category_id)
+        if not current:
+            raise StoreError("Categoria não encontrada.")
+        children = await asyncio.to_thread(tree.children,category_id,mode=settings.mode,physical=enabled(settings))
+        offset = page*PAGE_SIZE
+        visible_children = children[offset:offset+PAGE_SIZE]
+        remaining = PAGE_SIZE-len(visible_children)
+        product_offset = max(0,offset-len(children))
+        products = await asyncio.to_thread(tree.product_page,category_id,settings.mode,enabled(settings),product_offset,remaining+1)
+        rows = [[(f"📁 {c['name']}",f"cat:{c['id']}:0")] for c in visible_children]
+        rows += [[(f"📦 {p['name']} · estoque {p['stock_count']}",f"prod:{p['id']}")] for p in products[:remaining]]
+        rows += page_rows(f"cat:{category_id}",page,len(children)>offset+PAGE_SIZE or len(products)>remaining)
+        parent = f"cat:{current['parent_id']}:0" if current['parent_id'] else "catalog"
+        rows.append([("⬅️ Voltar",parent)])
+        if current['parent_id']:
+            rows.append([("🛒 Catálogo","catalog")])
+        title = f"📁 {current['path']}"
+        if current['description']:
+            title += "\n\n" + current['description']
+        previews = "\n".join(f"• {c['name']}: {c['description'][:100]}" for c in visible_children if c['description'])
+        title += "\n\nEscolha uma subcategoria ou produto:" if rows and (visible_children or products[:remaining]) else "\n\nNenhum item disponível nesta página."
+        if previews:
+            title += "\n\n" + previews
+        await edit(callback,settings.banner+title,keyboard(*rows))
         await callback.answer()
 
     @router.callback_query(F.data.startswith("prod:"))

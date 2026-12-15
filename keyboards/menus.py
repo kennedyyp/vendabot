@@ -16,7 +16,7 @@ def main_menu(is_admin=False, webapp_url=""):
     app = InlineKeyboardButton(text="🚀 App da Loja",style="primary",
         **({"web_app":WebAppInfo(url=webapp_url)} if webapp_url else {"callback_data":"app"}))
     rows = [[app], [InlineKeyboardButton(text="🛒 Ver catálogo",callback_data="catalog",style="success")],
-            [InlineKeyboardButton(text="💰 Pagamentos",callback_data="payments_info"),
+            [InlineKeyboardButton(text="💰 Meu saldo",callback_data="payments_info"),
              InlineKeyboardButton(text="👤 Meu Perfil",callback_data="profile")],
             [InlineKeyboardButton(text="📦 Meus Pedidos",callback_data="orders:0")],
             [InlineKeyboardButton(text="👥 Revendedores",callback_data="reseller"),
@@ -31,6 +31,7 @@ def main_menu(is_admin=False, webapp_url=""):
 
 def admin_menu():
     return keyboard(
+        [("📁 Gerenciar categorias", "adm:cats:0:0")],
         [("➕ Cadastrar produto", "adm:new")],
         [("✏️ Editar produto", "adm:products:0")],
         [("🚫 Desativar produto", "adm:products:0")],

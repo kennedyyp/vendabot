@@ -1,3 +1,5 @@
+from services.category_tree import CategoryTree
+from aiogram.fsm.state import State, StatesGroup
 from services.physical_wallet import PhysicalWallet, enabled, parse_price
 from services.wallet import format_brl
 import logging
@@ -24,9 +26,16 @@ EDIT_FIELDS = {"name":"nome", "description":"descrição", "price_stars":"preço
                "reseller_price_stars":"preço de revendedor (Stars)", "category_id":"categoria"}
 
 
+class CategoryManage(StatesGroup):
+    name = State()
+    description = State()
+    edit_description = State()
+
+
 def create_router(database, settings):
     router = Router(name="admin")
     physical = PhysicalWallet(database)
+    tree = CategoryTree(database)
     auth = AccessMiddleware(database,settings,admin_only=True)
     router.message.middleware(auth)
     router.callback_query.middleware(auth)
@@ -89,6 +98,22 @@ def create_router(database, settings):
         await message.bot.send_message(uid,"Resposta do suporte VendaBot\n\n"+parts[2])
         await message.answer("Resposta enviada.")
 
+    async def category_view(callback, cid, page):
+        current = await asyncio.to_thread(tree.get,cid) if cid else None
+        if cid and not current:
+            raise StoreError("Categoria não encontrada.")
+        children = await asyncio.to_thread(tree.children,cid or None)
+        rows = [[(f"📁 {r['name']}",f"adm:cats:{r['id']}:0")] for r in children[page*PAGE_SIZE:(page+1)*PAGE_SIZE]]
+        rows += page_rows(f"adm:cats:{cid}",page,len(children)>(page+1)*PAGE_SIZE)
+        rows.append([("➕ Criar subcategoria" if cid else "➕ Criar categoria",f"adm:catadd:{cid}")])
+        if current:
+            rows.extend([[ ("✏️ Editar descrição",f"adm:catdesc:{cid}") ],
+                         [ ("➕ Cadastrar produto aqui",f"adm:catproduct:{cid}") ],
+                         [ ("⬅️ Voltar",f"adm:cats:{current['parent_id'] or 0}:0") ]])
+        rows.append([("⚙️ Administração","adm:home")])
+        title = "📁 Gerenciar categorias" if not current else f"📁 {current['path']}\n\n{current['description'] or 'Sem descrição.'}"
+        await edit(callback,title+"\n\nSelecione uma opção abaixo.",keyboard(*rows))
+
     @router.callback_query(F.data.startswith("adm:"))
     async def actions(callback: CallbackQuery, state: FSMContext):
         parts = callback.data.split(":")
@@ -96,10 +121,39 @@ def create_router(database, settings):
         if action == "home":
             await state.clear()
             await edit(callback,settings.banner + "Painel administrativo",admin_menu())
+        elif action == "cats":
+            await state.clear()
+            await category_view(callback,number(parts[2]),number(parts[3]))
+        elif action == "catadd":
+            cid = number(parts[2])
+            current = await asyncio.to_thread(tree.get,cid) if cid else None
+            if cid and not current:
+                raise StoreError("Categoria não encontrada.")
+            await state.clear()
+            await state.set_state(CategoryManage.name)
+            await state.update_data(parent_id=cid or None)
+            await edit(callback,(f"Nova subcategoria de {current['path']}" if current else "Nova categoria")+"\n\nInforme o nome:",back_button(f"adm:cats:{cid}:0"))
+        elif action == "catdesc":
+            cid = number(parts[2])
+            if not await asyncio.to_thread(tree.get,cid):
+                raise StoreError("Categoria não encontrada.")
+            await state.clear()
+            await state.set_state(CategoryManage.edit_description)
+            await state.update_data(category_id=cid)
+            await edit(callback,"Informe a nova descrição (até 500 caracteres). Envie - para remover.",back_button(f"adm:cats:{cid}:0"))
+        elif action == "catproduct":
+            cid = number(parts[2])
+            current = await asyncio.to_thread(tree.get,cid)
+            if not current:
+                raise StoreError("Categoria não encontrada.")
+            await state.clear()
+            await state.update_data(category=current['path'])
+            await state.set_state(ProductCreate.name)
+            await edit(callback,f"Categoria: {current['path']}\n\n" + ("Cadastre somente produtos físicos neste modo Pix." if enabled(settings) else "Cadastre apenas produtos digitais autorizados. No modo DEMO, use conteúdo fictício.") + "\n\nNome do produto (1 a 100 caracteres):",back_button(f"adm:cats:{cid}:0"))
         elif action == "new":
             await state.clear()
             await state.set_state(ProductCreate.category)
-            await edit(callback,settings.banner + ("Cadastre somente produtos físicos neste modo Pix." if enabled(settings) else "Cadastre apenas produtos digitais autorizados. No modo DEMO, use conteúdo fictício.") + "\n\nNome da categoria (até 80 caracteres):",back_button("adm:home"))
+            await edit(callback,settings.banner + ("Cadastre somente produtos físicos neste modo Pix." if enabled(settings) else "Cadastre apenas produtos digitais autorizados. No modo DEMO, use conteúdo fictício.") + "\n\nNome da categoria ou caminho completo (até 80 caracteres). Ex.: Acessórios > Cabos USB > Tipo C:",back_button("adm:home"))
         elif action in {"products","users","resellers","orders","payments"}:
             await state.clear()
             page = number(parts[2])
@@ -290,12 +344,37 @@ def create_router(database, settings):
         else:
             await target.answer(text,reply_markup=keyboard(*rows))
 
+    @router.message(CategoryManage.name,F.text,~F.text.startswith("/"))
+    async def category_name(message: Message,state: FSMContext):
+        label = tree._validate_label(message.text)
+        await state.update_data(label=label)
+        await state.set_state(CategoryManage.description)
+        await message.answer("Descrição da categoria (até 500 caracteres). Envie - para deixar sem descrição:")
+
+    @router.message(CategoryManage.description,F.text,~F.text.startswith("/"))
+    async def category_description(message: Message,state: FSMContext):
+        data=await state.get_data()
+        description = "" if message.text.strip()=="-" else message.text
+        row=await asyncio.to_thread(tree.create,data['parent_id'],data['label'],description)
+        await state.clear()
+        await message.answer(f"Categoria criada: {row['path']}",reply_markup=keyboard(
+            [("📁 Abrir categoria",f"adm:cats:{row['id']}:0")],[("⚙️ Administração","adm:home")]))
+
+    @router.message(CategoryManage.edit_description,F.text,~F.text.startswith("/"))
+    async def category_description_update(message: Message,state: FSMContext):
+        data=await state.get_data()
+        description = "" if message.text.strip()=="-" else message.text
+        await asyncio.to_thread(tree.describe,data['category_id'],description)
+        await state.clear()
+        await message.answer("Descrição atualizada.",reply_markup=back_button(f"adm:cats:{data['category_id']}:0"))
+
     @router.message(ProductCreate.category,F.text,~F.text.startswith("/"))
     async def category(message: Message,state: FSMContext):
         text = message.text.strip()
         if not 1 <= len(text) <= 80:
             raise StoreError("A categoria deve ter até 80 caracteres.")
-        await state.update_data(category=text)
+        path = await asyncio.to_thread(tree.ensure_path,text)
+        await state.update_data(category=path)
         await state.set_state(ProductCreate.name)
         await message.answer("Nome do produto (1 a 100 caracteres):")
 
@@ -337,7 +416,8 @@ def create_router(database, settings):
         if data.get("brl"):
             await asyncio.to_thread(physical.edit,data["product_id"],data["field"],parse_price(message.text))
         else:
-            await database.run("update_product",data["product_id"],data["field"],message.text)
+            value = await asyncio.to_thread(tree.ensure_path,message.text) if data["field"]=="category_id" else message.text
+            await database.run("update_product",data["product_id"],data["field"],value)
         await state.clear()
         await message.answer("Produto atualizado.",reply_markup=admin_menu())
 

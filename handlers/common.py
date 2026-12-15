@@ -71,7 +71,7 @@ def create_router(database, settings):
                     "O histórico inclui pedidos DEMO, identificados individualmente.")
         elif callback.data == "payments_info":
             amount = await balance(callback.from_user.id)
-            text = f"💰 Pagamentos\n\nSaldo {'simulado' if settings.demo_mode else 'em reais'}: {format_brl(amount)}\n\n"
+            text = f"💰 Meu saldo\n\nSaldo {'simulado' if settings.demo_mode else 'em reais'}: {format_brl(amount)}\n\n"
             rows = [[("📜 Histórico de saldo", "wallet:history")]]
             if settings.demo_mode:
                 text += "DEMO — sem cobrança real. Selecione Adicionar saldo para testar a carteira."
