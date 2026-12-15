@@ -1,0 +1,40 @@
+# Credenciais
+.env
+.env.*
+!.env.example
+
+# Ambiente Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Banco de dados e informações financeiras
+data/
+*.sqlite*
+*.db
+*.db-*
+
+# Backups e logs
+backups/
+*.log
+*.bak
+
+# Arquivos de teste Pix
+teste_pix.py
+teste_pix.png
+
+# Testes Python
+.pytest_cache/
+.coverage
+
+# Editores
+.vscode/
+.idea/
+
+# Arquivos compactados
+*.zip
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
